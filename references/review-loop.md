@@ -12,24 +12,22 @@ superpowers の subagent-driven-development（作る係とレビュー係を分�
 | リサーチ担当 | 章ごとに事実を集める（`references/workers/researcher.md`） |
 | 章の担当 | 章を書き、その章のレビューの指摘を直す。パイプラインが終わるまで同じ担当が受け持つ（`references/workers/chapter-writer.md`） |
 | レビュー担当 | 読んで指摘を書く。席ごとに新しく立てる（`references/reviewers/`） |
-| 書き直し担当 | yomiyasu で地の文と解説文を書き直す（`references/workers/prose-rewriter.md`） |
 
 ## 章ごとのパイプライン
 
-章ごとに次の順で進める。**章どうしは待ち合わせない。** 第1章が分かりやすさレビューに入っているときに、第3章がまだ書いている途中でもよい。作成担当は、担当から終わりの知らせが届くたびに、その章の次の段の担当を立てる。
+章ごとに次の順で進める。**章どうしは待ち合わせない。** 第1章が章レビューの r2 に入っているときに、第3章がまだ書いている途中でもよい。作成担当は、担当から終わりの知らせが届くたびに、その章の次の段の担当を立てる。
 
 ```
 リサーチ（researcher）
-  → 書く（章の担当。--check でエラー0件・警告0件）
-  → 妥当性レビュー r1（opus）
+  → 書く（章の担当。--check でエラー0件・警告0件、--lint で yomiyasu のリントの警告を直す）
+  → 章レビュー r1（opus。内容の正しさと学習者としての読みやすさを、1人が1回の読みで見る）
        指摘あり → 章の担当が直す（SendMessage）→ 再レビュー r2（sonnet。差分だけ）→ …（上限 r4）
-  → yomiyasu で書き直す（1回だけ）→ 章の担当が意味の確認とリントの修正
-  → 分かりやすさレビュー r1（sonnet）
-       指摘あり → 章の担当が直す → 再レビュー r2 → …（上限 r4）
   → その章は完了
 ```
 
 総合演習も、すべての章が「書く」を終えたら同じ形のパイプラインで進める（総合演習の担当が直す）。すべての章と総合演習が完了したら、`content.json` にまとめて総合レビューを1回行う。
+
+2026-12-02 から、yomiyasu による全文の書き直しの段と、妥当性・分かりやすさの2つのレビューを分けて回すことをやめた。章の担当が書く段階でリントを通し、1人のレビュー担当が1回の読みで両方を見る。同じ章を全文読む回数が3回（妥当性・書き直し・分かりやすさ）から1回になり、パイプラインの段も減る。
 
 なぜこうするか：以前は、全章のリサーチが終わるまで生成を待ち、全章の生成が終わるまでレビューを待ち、指摘は作成担当が1人で全章ぶん順に直していた。いちばん遅い章に毎段そろえるので時間がかかり、作成担当の文脈には全章の本文と指摘が積み上がっていた。章の担当に直させると、直す担当は自分の書いた章をすでに読んでいるので読み直しが要らず、章どうしが同時に進む。
 
@@ -40,8 +38,8 @@ superpowers の subagent-driven-development（作る係とレビュー係を分�
 ```
 | 範囲 | 段 | 担当のID | メモ |
 |---|---|---|---|
-| ch1 | 分かりやすさ r2 待ち | a1b2c3（章の担当） | |
-| ch2 | 妥当性 r1 待ち | d4e5f6 | |
+| ch1 | 章レビュー r2 待ち | a1b2c3（章の担当） | |
+| ch2 | 章レビュー r1 待ち | d4e5f6 | |
 | ch3 | 書く | g7h8i9 | リサーチで「〇〇は断定しない」 |
 | final | 未着手 | | ch3 の書き終わり待ち |
 ```
@@ -53,8 +51,7 @@ superpowers の subagent-driven-development（作る係とレビュー係を分�
 | 席 | いつ | 見ること | テンプレート | モデル |
 |---|---|---|---|---|
 | ゴールの整合 | フェーズ1（章立てをユーザーに出す前） | 章立てでゴールに届くか、論点がズレていないか | `references/reviewers/goal-reviewer.md` | opus |
-| 妥当性 | 章のパイプライン | 事実がファクトシートと合うか、正解が1つに決まるか、ゴールに沿っているか | `references/reviewers/validity-reviewer.md` | opus |
-| 分かりやすさ | 章のパイプライン | 想定する学習者が読んでつまずかないか、AIっぽい日本語が残っていないか | `references/reviewers/clarity-reviewer.md` | sonnet |
+| 章 | 章のパイプライン | 事実がファクトシートと合うか、正解が1つに決まるか、ゴールに沿っているか。想定する学習者が読んでつまずかないか、AIっぽい日本語が残っていないか（1人が1回の読みで両方を見る） | `references/reviewers/chapter-reviewer.md` | opus |
 | 再レビュー | 各ループの2回目以降 | 指摘が直ったか、直した箇所が新しく壊れていないか | `references/reviewers/re-reviewer.md` | sonnet |
 | 総合 | フェーズ5 | 教材を通して読んで、ゴールを達成できるか | `references/reviewers/final-reviewer.md` | opus |
 
@@ -70,7 +67,7 @@ superpowers の subagent-driven-development（作る係とレビュー係を分�
 
   | 席 | 渡すもの | 作り方 |
   |---|---|---|
-  | 妥当性・分かりやすさ | 章の切り出し（その章の本文・問題・事実・前の章で説明済みの固有名詞） | `assemble.py <出力先> --slice N -o <出力先>/work/slices/chN.json`（総合演習は `--slice final`） |
+  | 章 | 章の切り出し（その章の本文・問題・事実・前の章で説明済みの固有名詞） | `assemble.py <出力先> --slice N -o <出力先>/work/slices/chN.json`（総合演習は `--slice final`） |
   | 再レビュー | 直す前と直した後の差分（変わった項目・問題・事実だけ） | `diff_content.py <出力先>/work/history/chN_<席>_r<回>.json <出力先>/work/chN.json -o <差分>` |
   | 総合 | 教材の骨組み（見出し・要点・固有名詞の初出・問題文と正解） | `slice_content.py <出力先>/content.json --all -d <出力先>/work/slices` が作る `outline.json` |
 
@@ -106,11 +103,11 @@ superpowers の subagent-driven-development（作る係とレビュー係を分�
 （状態の表）
 
 goal r1: 重大 1・要修正 2・軽微 1（work/reviews/goal-all-r1.md）→ 直してユーザーに提示
-validity ch1 r1: 重大 2・要修正 3（work/reviews/validity-ch1-r1.md）
-validity ch1 r2: 4件直った・1件残り（q-ch1-ex-04 の選択肢2が条件次第で正解）
-validity ch1 r3: 残り1件
-validity ch1 r4: 残り1件（上限）
-validity ch1: 判断：q-ch1-ex-04 は選択肢2を差し替え — 条件を問題文に足すより確実 — 誤りなら問題が易しくなるだけ
+chapter ch1 r1: 重大 2・要修正 3（work/reviews/chapter-ch1-r1.md）
+chapter ch1 r2: 4件直った・1件残り（q-ch1-ex-04 の選択肢2が条件次第で正解）
+chapter ch1 r3: 残り1件
+chapter ch1 r4: 残り1件（上限）
+chapter ch1: 判断：q-ch1-ex-04 は選択肢2を差し替え — 条件を問題文に足すより確実 — 誤りなら問題が易しくなるだけ
 軽微（後回し）：ch2-s1 i3 の比喩をもっと身近にできる
 ```
 

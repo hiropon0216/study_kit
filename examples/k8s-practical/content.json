@@ -579,18 +579,7 @@
                     "Succeeded"
                   ],
                   "answer": 2,
-                  "explanation": "phase は Pending、Running、Succeeded、Failed、Unknown の5つです。<code>CrashLoopBackOff</code> は <code>STATUS</code> 列に出る値ですが、phase ではありません。",
-                  "variants": [
-                    {
-                      "id": "q-ch2-s1-01-v1",
-                      "type": "truefalse",
-                      "prompt": "CrashLoopBackOff は、Pod の phase の1つである。",
-                      "code": null,
-                      "options": [],
-                      "answer": false,
-                      "explanation": "phase は Pending、Running、Succeeded、Failed、Unknown の5つです。<code>CrashLoopBackOff</code> は <code>STATUS</code> 列に出る値で、phase ではありません。"
-                    }
-                  ]
+                  "explanation": "phase は Pending、Running、Succeeded、Failed、Unknown の5つです。<code>CrashLoopBackOff</code> は <code>STATUS</code> 列に出る値ですが、phase ではありません。"
                 },
                 {
                   "id": "q-ch2-s1-11",

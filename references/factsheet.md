@@ -52,7 +52,7 @@
 `assemble.py` が、ファクトシートの各行を教材JSONの `factsheet` 配列に入れる（`id`・`claim`・`url`・`rank`、B は `backedBy`）。
 以降は教材JSONの `factsheet` を正とし、フェーズ6で md を作り直す。
 
-## 妥当性レビューで追加・削除したとき
+## 章レビューで追加・削除したとき
 
 教材JSONの `factCheckLog` に記録する。フェーズ6でファクトシートの末尾に「事実チェックの記録」として出力される。
 

@@ -9,7 +9,7 @@
 
 出力は段落ごとに `<!-- prose: {ID} -->` の目印を付けた Markdown。
 インラインのタグは Markdown に置き換える（<code>→`x`、<strong>→**x**、<a href>→[x](url)）。
-書き戻しは apply_prose.py で行う。
+yomiyasu のリントにかけるために使う（章の担当は assemble.py --check N --lint から呼ぶ）。
 
 使い方:
   python extract_prose.py content.json -o prose.md
@@ -31,12 +31,7 @@ CODE_PATTERN = re.compile(r"<code>(.*?)</code>", re.DOTALL)
 STRONG_PATTERN = re.compile(r"<strong>(.*?)</strong>", re.DOTALL)
 LINK_PATTERN = re.compile(r'<a href="([^"]*)">(.*?)</a>', re.DOTALL)
 TAG_NAME_PATTERN = re.compile(r"</?([a-zA-Z][a-zA-Z0-9]*)")
-MARKER_PATTERN = re.compile(r"<!-- prose: (\S+) -->")
 CONVERTIBLE_TAGS = {"code", "strong", "a"}
-
-MD_CODE_PATTERN = re.compile(r"(`[^`]+`)")
-MD_STRONG_PATTERN = re.compile(r"\*\*(.+?)\*\*")
-MD_LINK_PATTERN = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 
 
 def marker(prose_id):
@@ -69,21 +64,6 @@ def inline_html_to_markdown(fragment):
         piece = LINK_PATTERN.sub(lambda m: f"[{m.group(2)}]({html.unescape(m.group(1))})", piece)
         converted.append(html.unescape(piece))
     return re.sub(r"\s*\n\s*", " ", "".join(converted)).strip()
-
-
-def markdown_to_inline_html(text):
-    """inline_html_to_markdown の逆変換。"""
-    converted = []
-    for index, piece in enumerate(MD_CODE_PATTERN.split(text)):
-        is_code = index % 2 == 1
-        if is_code:
-            converted.append("<code>" + html.escape(piece[1:-1], quote=False) + "</code>")
-            continue
-        piece = html.escape(piece, quote=False)
-        piece = MD_STRONG_PATTERN.sub(r"<strong>\1</strong>", piece)
-        piece = MD_LINK_PATTERN.sub(lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', piece)
-        converted.append(piece)
-    return "".join(converted)
 
 
 def iter_items(content):
@@ -143,13 +123,6 @@ def split_content_by_chapter(content):
 
 def render_blocks(blocks):
     return "\n\n".join(f"{marker(prose_id)}\n{text}" for prose_id, text in blocks) + "\n"
-
-
-def parse_blocks(markdown):
-    """render_blocks の出力（を書き直したもの）を {prose_id: 本文} に戻す。"""
-    parts = MARKER_PATTERN.split(markdown)
-    # parts = [先頭の余り, id1, 本文1, id2, 本文2, ...]
-    return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
 
 
 def main():

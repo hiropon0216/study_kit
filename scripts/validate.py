@@ -5,7 +5,7 @@
   - ID の重複
   - リンク切れ（refs が存在しない節・項目を指す、sources が存在しない事実IDを指す）
   - 正解の整合性（正解が選択肢にない、並べ替えの正解が項目の並べ替えになっていない）
-  - 分量の目安（1節の項目3〜6個（重要度 A は8個まで）、重要度に応じたすぐ確認の数、章末演習10問以上、総合演習は節の数×10問以上）
+  - 分量の目安（1節の項目3〜6個（重要度 A は8個まで）、重要度に応じたすぐ確認の数、章末演習5問以上、総合演習はゴールごとに5問以上。言い換え問題は重要度 A のすぐ確認だけ）
   - 図解の使い忘れ（説明の項目ごとに図や表の部品を1つ以上）
   - 固有名詞の前提の説明（sk-premise）が、その語の初出より後ろに置かれていないか
   - 廃止した問題（retired）が教材に残っていないか、同じ問題文で作り直していないか
@@ -26,7 +26,7 @@ from pathlib import Path
 QUESTION_TYPES = {"choice", "fill", "order", "predict", "truefalse"}
 ITEM_TYPES = {"text", "example", "faded"}
 BLANK_STEP_PATTERN = re.compile(r'<li class="sk-blank"')
-MAX_VARIANTS = 2
+MAX_VARIANTS = 1
 FACT_RANKS = {"S", "A", "B"}
 PURPOSES = {"資格", "実務", "教養"}
 CONTENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -50,11 +50,11 @@ MAX_ITEMS_PER_SECTION = 6
 MAX_ITEMS_PER_SECTION_A = 8  # 重要度 A の盛りだくさんな節
 MIN_KEY_POINTS = 2
 MAX_KEY_POINTS = 6
-MIN_EXERCISE_PER_CHAPTER = 10
-FINAL_EXAM_QUESTIONS_PER_SECTION = 10
-MAX_CHECKS_PER_ITEM = 4
+MIN_EXERCISE_PER_CHAPTER = 5
+FINAL_EXAM_QUESTIONS_PER_GOAL = 5
+MAX_CHECKS_PER_ITEM = 3
 # 節の重要度ごとの、1項目あたりのすぐ確認の数の下限（A：ゴールに直結する中心の節、B：標準、C：前提・補助）
-IMPORTANCE_QUESTIONS_PER_ITEM = {"A": 2, "B": 1.5, "C": 1}
+IMPORTANCE_QUESTIONS_PER_ITEM = {"A": 1.5, "B": 1, "C": 1}
 
 
 def item_checks(item):
@@ -224,11 +224,16 @@ def _check_premises(chapters, final_exam, report):
                 break
 
 
-def _check_variants(question, where, ref_targets, report, register_id, is_check):
-    """言い換え問題（variants）：同じ知識を別の問いで問う版。日を変えて出すたびに版を替える。"""
+def _check_variants(question, where, ref_targets, report, register_id, is_check, allowed=True):
+    """言い換え問題（variants）：同じ知識を別の問いで問う版。日を変えて出すたびに版を替える。
+
+    付けてよいのは重要度 A の節のすぐ確認だけ（allowed）。ほかに付けると問題が増えて、作る手間とレビューの量が増える。
+    """
     variants = question.get("variants") if isinstance(question, dict) else None
     if variants is None:
         return
+    if not allowed:
+        report.warn(where, "言い換え問題（variants）は重要度 A の節のすぐ確認だけに付けます")
     if not isinstance(variants, list) or not variants:
         report.error(where, "variants は言い換え問題の配列にしてください（ないときは書きません）")
         return
@@ -474,7 +479,6 @@ def validate(content):
         else:
             seen_ids[identifier] = where
 
-    section_count = 0
     for chapter_index, chapter in enumerate(chapters):
         chapter_where = f"chapters[{chapter_index}]"
         if not isinstance(chapter, dict):
@@ -493,7 +497,6 @@ def validate(content):
             if not isinstance(section, dict):
                 report.error(f"{chapter_where}.sections[{section_index}]", "オブジェクトが必要です")
                 continue
-            section_count += 1
             section_where = f"節 {section.get('id')}"
             _check_required_strings(section, ["id", "title"], section_where, report)
             register_id(section.get("id"), section_where)
@@ -583,7 +586,7 @@ def validate(content):
                         continue
                     register_id(check.get("id"), check_where)
                     _check_question(check, check_where, ref_targets, report, is_check=True)
-                    _check_variants(check, check_where, ref_targets, report, register_id, True)
+                    _check_variants(check, check_where, ref_targets, report, register_id, True, allowed=section.get("importance") == "A")
             if text_items == 0:
                 report.error(section_where, "説明の項目（type が text）が1つもありません")
             # 重要度に応じた問題数（目的に近い節ほど問題を増やす）
@@ -609,7 +612,7 @@ def validate(content):
             if isinstance(question, dict):
                 register_id(question.get("id"), where)
             _check_question(question, where, ref_targets, report)
-            _check_variants(question, where, ref_targets, report, register_id, False)
+            _check_variants(question, where, ref_targets, report, register_id, False, allowed=False)
             if isinstance(question, dict) and isinstance(question.get("refs"), list):
                 if question["refs"] and all(ref_chapter(ref) != chapter.get("id") for ref in question["refs"]):
                     report.warn(where, "refs がこの章の節を1つも指していません（章末演習はその章の内容から出します）")
@@ -623,14 +626,21 @@ def validate(content):
         if isinstance(question, dict):
             register_id(question.get("id"), where)
         _check_question(question, where, ref_targets, report)
-        _check_variants(question, where, ref_targets, report, register_id, False)
+        _check_variants(question, where, ref_targets, report, register_id, False, allowed=False)
         if isinstance(question, dict) and isinstance(question.get("refs"), list):
             chapters_used = {ref_chapter(ref) for ref in question["refs"]} - {None}
             if len(chapters_used) < 2:
                 report.warn(where, "refs が1つの章にしか及んでいません（総合演習は複数の章の知識を組み合わせる問題にします）")
-    expected = section_count * FINAL_EXAM_QUESTIONS_PER_SECTION
+    meta = content.get("meta") if isinstance(content.get("meta"), dict) else {}
+    goal_count = len(meta.get("goals") or []) if isinstance(meta.get("goals"), list) else 0
+    expected = goal_count * FINAL_EXAM_QUESTIONS_PER_GOAL
     if chapters and len(final_exam) < expected:
-        report.warn("finalExam", f"総合演習が {len(final_exam)}問です（節の数×{FINAL_EXAM_QUESTIONS_PER_SECTION} = {expected}問以上にします）")
+        report.warn("finalExam", f"総合演習が {len(final_exam)}問です（ゴールの数×{FINAL_EXAM_QUESTIONS_PER_GOAL} = {expected}問以上にします）")
+    exam = meta.get("exam")
+    if isinstance(exam, dict) and isinstance(exam.get("questionCount"), int):
+        pool = len(final_exam) + sum(len(c.get("exercise") or []) for c in chapters if isinstance(c, dict))
+        if chapters and pool < exam["questionCount"]:
+            report.warn("meta.exam", f"模擬試験は {exam['questionCount']}問ですが、章末演習と総合演習が合わせて {pool}問です（総合演習を足して {exam['questionCount']}問以上にします）")
 
     _check_premises(chapters, final_exam, report)
     _check_retired(content.get("retired"), chapters, final_exam, report)
